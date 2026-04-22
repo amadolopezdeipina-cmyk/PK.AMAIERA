@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="eu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PK Ikasgelan: Simulazioa eta Testa</title>
+    <style>
+        :root {
+            --primary: #6c5ce7;
+            --secondary: #a29bfe;
+            --bg: #f8f9fa;
+            --success: #2ecc71;
+            --error: #e74c3c;
+            --dark: #2d3436;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background-color: var(--bg);
+            color: var(--dark);
+            padding: 20px;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        h1, h2 { color: var(--primary); text-align: center; }
+
+        /* JOKOAREN DISEINUA */
+        .game-wrapper {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+            min-height: 500px;
+        }
+
+        #pool {
+            flex: 1;
+            border: 3px dashed var(--secondary);
+            border-radius: 15px;
+            position: relative;
+            background: #fff;
+        }
+
+        .drop-grid {
+            flex: 1.2;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .zone {
+            background: #f1f2f6;
+            border: 2px solid #dfe4ea;
+            border-radius: 12px;
+            min-height: 240px;
+            position: relative;
+        }
+
+        .zone h3 {
+            margin: 0;
+            background: var(--primary);
+            color: white;
+            font-size: 0.9rem;
+            padding: 10px;
+            text-align: center;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .block {
+            padding: 12px;
+            background: var(--secondary);
+            color: white;
+            border-radius: 8px;
+            cursor: grab;
+            font-size: 0.8rem;
+            width: 150px;
+            position: absolute;
+            z-index: 100;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            font-weight: bold;
+        }
+
+        #smiley-feedback {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 120px;
+            display: none;
+            pointer-events: none;
+        }
+
+        /* TESTAREN DISEINUA */
+        .quiz-card {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 5px solid var(--primary);
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .opt-btn {
+            padding: 12px;
+            border: 1px solid #ccc;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+            font-size: 0.9rem;
+        }
+
+        .opt-btn:hover { background: #eee; }
+        .correct { background: var(--success) !important; color: white; border-color: #27ae60; }
+        .wrong { background: var(--error) !important; color: white; border-color: #c0392b; }
+
+        .action-btn {
+            display: block;
+            margin: 20px auto;
+            padding: 15px 40px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(108, 92, 231, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>1. Erronka: Blokeak Sailkatu</h1>
+        <p style="text-align:center">Arrastatu esaldiak dagokion Pentsamendu Konputazionalaren (PK) koadrora.</p>
+        
+        <div class="game-wrapper">
+            <div id="pool">
+                <div id="smiley-feedback">😊</div>
+            </div>
+            
+            <div class="drop-grid">
+                <div class="zone" data-type="1"><h3>1. Deskonposizioa</h3></div>
+                <div class="zone" data-type="2"><h3>2. Patroiak</h3></div>
+                <div class="zone" data-type="3"><h3>3. Abstrakzioa</h3></div>
+                <div class="zone" data-type="4"><h3>4. Algoritmoak</h3></div>
+            </div>
+        </div>
+        
+        <button class="action-btn" onclick="checkGame()">Egiaztatu Blokeak</button>
+    </div>
+
+    <div class="container">
+        <h2>2. Erronka: Ezagutza Testa</h2>
+        <div id="quiz-area"></div>
+    </div>
+
+    <script>
+        // --- JOKOAREN LOGIKA ---
+        const gameData = [
+            { id: 1, type: 1, text: "Arazo konplexu bat zati txikiagoetan banatu." },
+            { id: 2, type: 2, text: "Datuen arteko antzekotasunak identifikatu." },
+            { id: 3, type: 3, text: "Garrantzirik gabeko xehetasunak baztertu." },
+            { id: 4, type: 4, text: "Pausoz pausoko argibideak sortu." }
+        ];
+
+        let dragOffset = { x: 0, y: 0 };
+
+        function setupGame() {
+            const pool = document.getElementById('pool');
+            gameData.forEach((item, i) => {
+                const el = document.createElement('div');
+                el.className = 'block';
+                el.textContent = item.text;
+                el.id = `block-${item.id}`;
+                el.dataset.type = item.type;
+                el.draggable = true;
+                
+                el.style.left = "20px";
+                el.style.top = (20 + i * 80) + "px";
+
+                el.addEventListener('dragstart', e => {
+                    const rect = e.target.getBoundingClientRect();
+                    dragOffset.x = e.clientX - rect.left;
+                    dragOffset.y = e.clientY - rect.top;
+                    e.dataTransfer.setData('text', e.target.id);
+                });
+                pool.appendChild(el);
+            });
+        }
+
+        document.querySelectorAll('.zone, #pool').forEach(area => {
+            area.addEventListener('dragover', e => e.preventDefault());
+            area.addEventListener('drop', e => {
+                e.preventDefault();
+                const id = e.dataTransfer.getData('text');
+                const el = document.getElementById(id);
+                const rect = area.getBoundingClientRect();
+                el.style.left = (e.clientX - rect.left - dragOffset.x) + "px";
+                el.style.top = (e.clientY - rect.top - dragOffset.y) + "px";
+                area.appendChild(el);
+            });
+        });
+
+        function checkGame() {
+            const zones = document.querySelectorAll('.zone');
+            let totalInZones = 0;
+            let correctCount = 0;
+
+            zones.forEach(zone => {
+                const type = zone.dataset.type;
+                const items = zone.querySelectorAll('.block');
+                items.forEach(item => {
+                    totalInZones++;
+                    if(item.dataset.type === type) correctCount++;
+                });
+            });
+
+            const feedback = document.getElementById('smiley-feedback');
+            if (correctCount === 4 && totalInZones === 4) {
+                feedback.style.display = 'block';
+            } else {
+                feedback.style.display = 'none';
+                alert("Zerbait ez dago ondo. Saiatu berriro!");
+            }
+        }
+
+        // --- TESTAREN LOGIKA ---
+        const quizQuestions = [
+            { q: "Zer da deskonposizioa?", a: ["Arazo bat zatitzea", "Gauzak konplikatzea", "Marraztea", "Ezabatzea"], c: 0 },
+            { q: "Zer egiten dugu abstrakzioan?", a: ["Dena kopiatu", "Garrantzitsuena hautatu", "Zatiak biderkatu", "Ahaztu"], c: 1 },
+            { q: "Zer da algoritmo bat?", a: ["Ordenagailu bat", "Pausu sekuentzia bat", "Irudi bat", "Sarea"], c: 1 },
+            { q: "Zertarako balio dute patroiek?", a: ["Errepikapenak ikusteko", "Margotzeko", "Konektatzeko", "Itzaltzeko"], c: 0 },
+            { q: "PK gelan lantzeak laguntzen du...", a: ["Logika garatzen", "Azkarra izaten", "Jolasten soilik", "Ez du balio"], c: 0 },
+            { q: "PK programatzea bakarrik al da?", a: ["Bai", "Ez, pentsatzeko modu bat da", "Batzuetan", "Dudarik gabe"], c: 1 },
+            { q: "Zer da 'Bug' bat?", a: ["Akats bat", "Saria", "Joko berria", "Sagua"], c: 0 },
+            { q: "Zer da 'Loop' bat?", a: ["Begizta edo errepikapena", "Itzaltzea", "Akatsa", "Pantaila"], c: 0 },
+            { q: "Errezeta bat jarraitzea da...", a: ["Algoritmoa", "Abstrakzioa", "Patroia", "Hardwarea"], c: 0 },
+            { q: "Nola deitzen zaio akatsak bilatzeari?", a: ["Debugging", "Abstrakzioa", "Loop", "Coding"], c: 0 }
+        ];
+
+        function setupQuiz() {
+            const area = document.getElementById('quiz-area');
+            quizQuestions.forEach((item, i) => {
+                const card = document.createElement('div');
+                card.className = 'quiz-card';
+                card.innerHTML = `<p><strong>${i+1}. ${item.q}</strong></p><div class="options-grid"></div>`;
+                const grid = card.querySelector('.options-grid');
+                
+                item.a.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'opt-btn';
+                    btn.textContent = opt;
+                    btn.onclick = () => {
+                        if(idx === item.c) btn.classList.add('correct');
+                        else btn.classList.add('wrong');
+                    };
+                    grid.appendChild(btn);
+                });
+                area.appendChild(card);
+            });
+        }
+
+        window.onload = () => {
+            setupGame();
+            setupQuiz();
+        };
+    </script>
+</body>
+</html>
